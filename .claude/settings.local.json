@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build *)",
+      "Read(//c/Users/Zebit/.nuget/packages/microsoft.maui.controls/**)",
+      "Read(//c/Users/Zebit/.nuget/packages//**)"
+    ]
+  }
+}

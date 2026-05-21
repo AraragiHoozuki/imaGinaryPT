@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="456" height="456" viewBox="0 0 456 456" xmlns="http://www.w3.org/2000/svg">
+    <!-- Image frame -->
+    <rect x="78" y="108" width="230" height="230" rx="28" ry="28"
+          fill="none" stroke="#D0BCFF" stroke-width="20" />
+    <!-- Mountain -->
+    <path d="M 100 306 L 168 218 L 213 262 L 272 178 L 288 306 Z"
+          fill="#D0BCFF" opacity="0.7" />
+    <!-- Sun -->
+    <circle cx="262" cy="162" r="24" fill="#D0BCFF" opacity="0.8" />
+    <!-- Sparkle -->
+    <path d="M 348 72 L 362 116 L 406 130 L 362 144 L 348 188 L 334 144 L 290 130 L 334 116 Z"
+          fill="#EADDFF" />
+    <!-- Small sparkle -->
+    <path d="M 376 210 L 384 234 L 408 242 L 384 250 L 376 274 L 368 250 L 344 242 L 368 234 Z"
+          fill="#D0BCFF" opacity="0.8" />
+    <!-- Tiny sparkle -->
+    <path d="M 320 300 L 325 314 L 339 319 L 325 324 L 320 338 L 315 324 L 301 319 L 315 314 Z"
+          fill="#D0BCFF" opacity="0.6" />
+</svg>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="imaGinaryPT.Pages.ImageViewerPage"
+             Title="图片浏览"
+             BackgroundColor="#000000"
+             Shell.NavBarIsVisible="False">
+
+    <Grid x:Name="RootGrid">
+        <!-- 关闭按钮 -->
+        <Button Text="✕" FontSize="20" TextColor="White" BackgroundColor="#80000000"
+                CornerRadius="20" WidthRequest="40" HeightRequest="40" Padding="0"
+                HorizontalOptions="End" VerticalOptions="Start" Margin="16"
+                ZIndex="10" Clicked="OnCloseClicked" />
+
+        <!-- 可缩放图片区域 -->
+        <Image x:Name="ViewerImage" Aspect="AspectFit"
+               HorizontalOptions="Fill" VerticalOptions="Fill" />
+    </Grid>
+</ContentPage>

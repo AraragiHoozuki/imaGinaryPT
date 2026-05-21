@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="imaGinaryPT.Pages.TaskDetailPage"
+             Title="任务详情"
+             BackgroundColor="#121212"
+             Shell.NavBarIsVisible="False">
+
+    <Shell.BackButtonBehavior>
+        <BackButtonBehavior IsVisible="False" IsEnabled="False" />
+    </Shell.BackButtonBehavior>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="16" Spacing="12">
+
+            <!-- 图片展示 -->
+            <Border x:Name="ImageFrame" BackgroundColor="#1E1E1E"
+                    StrokeShape="RoundRectangle 16" Padding="0"
+                    Stroke="Transparent" StrokeThickness="0" IsVisible="False">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Offset="0,2" Radius="8" Opacity="0.3" />
+                </Border.Shadow>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnImageTapped" />
+                </Border.GestureRecognizers>
+                <Grid>
+                    <Image x:Name="ResultImage" Aspect="AspectFit" />
+                    <Border BackgroundColor="#E0000000" StrokeShape="RoundRectangle 4"
+                            Stroke="Transparent" Padding="6,2"
+                            HorizontalOptions="End" VerticalOptions="End" Margin="8">
+                        <Label x:Name="ResolutionLabel" TextColor="#FFFFFFB3" FontSize="11" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- 错误信息 -->
+            <Border x:Name="ErrorFrame" BackgroundColor="#93000A"
+                    StrokeShape="RoundRectangle 12" Padding="16"
+                    Stroke="Transparent" StrokeThickness="0" IsVisible="False">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="生成失败" TextColor="#FFDAD6" FontSize="14" FontAttributes="Bold" />
+                    <Label x:Name="ErrorLabel" TextColor="#FFDAD6" FontSize="13" LineBreakMode="WordWrap" Opacity="0.8" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 操作按钮 -->
+            <Grid x:Name="ActionButtons" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="False">
+                <Button x:Name="ShareBtn" Text="分享 / 另存为"
+                        BackgroundColor="#6750A4" TextColor="White"
+                        CornerRadius="20" FontSize="14" HeightRequest="40"
+                        Clicked="OnShareClicked" />
+                <Button x:Name="CopyUrlBtn" Grid.Column="1" Text="&#xe157;"
+                        FontFamily="MaterialIcons" BackgroundColor="Transparent" TextColor="#D0BCFF"
+                        CornerRadius="20" FontSize="22" HeightRequest="40" WidthRequest="48"
+                        BorderColor="#49454F" BorderWidth="1" Padding="0"
+                        Clicked="OnCopyUrlClicked" />
+            </Grid>
+
+            <!-- 提示词 -->
+            <Border BackgroundColor="#1E1E1E" StrokeShape="RoundRectangle 12"
+                    Padding="16" Stroke="Transparent" StrokeThickness="0">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Offset="0,1" Radius="4" Opacity="0.2" />
+                </Border.Shadow>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="提示词" TextColor="#CAC4D0" FontSize="12" />
+                    <Label x:Name="PromptLabel" TextColor="#E6E1E5" FontSize="14" LineBreakMode="WordWrap" />
+                    <BoxView HeightRequest="1" Color="#49454F" x:Name="RevisedPromptDivider" IsVisible="False" />
+                    <Label x:Name="RevisedPromptTitle" Text="修订后的提示词"
+                           TextColor="#CAC4D0" FontSize="12" IsVisible="False" />
+                    <Label x:Name="RevisedPromptLabel" TextColor="#CAC4D0" FontSize="13"
+                           FontAttributes="Italic" LineBreakMode="WordWrap" IsVisible="False" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 请求参数 -->
+            <Border BackgroundColor="#1E1E1E" StrokeShape="RoundRectangle 12"
+                    Padding="16" Stroke="Transparent" StrokeThickness="0">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Offset="0,1" Radius="4" Opacity="0.2" />
+                </Border.Shadow>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="请求参数" TextColor="#CAC4D0" FontSize="12" Margin="0,0,0,4" />
+                    <Grid ColumnDefinitions="80,*"
+                          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                          ColumnSpacing="12" RowSpacing="8">
+                        <Label Grid.Row="0" Text="请求时间" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="0" Grid.Column="1" x:Name="DetailStartTime" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="1" Text="Profile" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="1" Grid.Column="1" x:Name="DetailProfile" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="2" Text="API 地址" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="2" Grid.Column="1" x:Name="DetailApiUrl" TextColor="#E6E1E5" FontSize="12" LineBreakMode="TailTruncation" />
+                        <Label Grid.Row="3" Text="Endpoint" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="3" Grid.Column="1" x:Name="DetailEndpoint" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="4" Text="模型" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="4" Grid.Column="1" x:Name="DetailModel" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="5" Text="响应格式" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="5" Grid.Column="1" x:Name="DetailResponseFormat" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="6" Text="尺寸" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="6" Grid.Column="1" x:Name="DetailSize" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="7" Text="质量" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="7" Grid.Column="1" x:Name="DetailQuality" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="8" Text="输出格式" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="8" Grid.Column="1" x:Name="DetailOutputFormat" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="9" Text="内容审核" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="9" Grid.Column="1" x:Name="DetailModeration" TextColor="#E6E1E5" FontSize="12" />
+                        <Label Grid.Row="10" Text="状态 / 耗时" TextColor="#938F99" FontSize="12" />
+                        <Label Grid.Row="10" Grid.Column="1" x:Name="DetailStatus" FontSize="12" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 参考图 -->
+            <Border x:Name="RefImagesSection" BackgroundColor="#1E1E1E"
+                    StrokeShape="RoundRectangle 12" Padding="16"
+                    Stroke="Transparent" StrokeThickness="0" IsVisible="False">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Offset="0,1" Radius="4" Opacity="0.2" />
+                </Border.Shadow>
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="参考图" TextColor="#CAC4D0" FontSize="12" />
+                    <FlexLayout x:Name="RefImagesContainer" Wrap="Wrap" Direction="Row"
+                                JustifyContent="Start" AlignItems="Center" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 图片 URL -->
+            <Border x:Name="UrlFrame" BackgroundColor="#1E1E1E"
+                    StrokeShape="RoundRectangle 12" Padding="16"
+                    Stroke="Transparent" StrokeThickness="0" IsVisible="False">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="图片 URL" TextColor="#CAC4D0" FontSize="12" />
+                    <Label x:Name="UrlLabel" TextColor="#D0BCFF" FontSize="12"
+                           LineBreakMode="CharacterWrap" MaxLines="3" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 分组标签 -->
+            <Border BackgroundColor="#1E1E1E" StrokeShape="RoundRectangle 12"
+                    Padding="16" Stroke="Transparent" StrokeThickness="0">
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Offset="0,1" Radius="4" Opacity="0.2" />
+                </Border.Shadow>
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="分组标签" TextColor="#CAC4D0" FontSize="12" />
+                    <FlexLayout x:Name="CurrentTagsContainer" Wrap="Wrap" Direction="Row"
+                                JustifyContent="Start" AlignItems="Center" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry x:Name="TagEntry" Placeholder="输入新标签..." FontSize="13"
+                               TextColor="#E6E1E5" PlaceholderColor="#938F99"
+                               BackgroundColor="#2C2C2C" HeightRequest="40" />
+                        <Button Grid.Column="1" Text="&#xe145;" FontFamily="MaterialIcons" FontSize="20"
+                                BackgroundColor="#6750A4" TextColor="White"
+                                CornerRadius="20" HeightRequest="40" WidthRequest="40" Padding="0"
+                                Clicked="OnAddTagClicked" />
+                    </Grid>
+                    <FlexLayout x:Name="SuggestedTagsContainer" Wrap="Wrap" Direction="Row"
+                                JustifyContent="Start" AlignItems="Center" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- 快捷操作 -->
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                <Border BackgroundColor="#2C2C2C" StrokeShape="RoundRectangle 20"
+                        Stroke="Transparent" Padding="0" HeightRequest="40">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnRegenerateClicked" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="6">
+                        <Label Text="&#xe5d5;" FontFamily="MaterialIcons" FontSize="18" TextColor="#D0BCFF" VerticalOptions="Center" />
+                        <Label Text="重新生成" FontSize="13" TextColor="#E6E1E5" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Border Grid.Column="1" BackgroundColor="#2C2C2C" StrokeShape="RoundRectangle 20"
+                        Stroke="Transparent" Padding="0" HeightRequest="40">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnReuseConfigClicked" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="6">
+                        <Label Text="&#xe14d;" FontFamily="MaterialIcons" FontSize="18" TextColor="#D0BCFF" VerticalOptions="Center" />
+                        <Label Text="复用配置" FontSize="13" TextColor="#E6E1E5" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Border Grid.Row="1" x:Name="UseAsRefBtn" BackgroundColor="#2C2C2C" StrokeShape="RoundRectangle 20"
+                        Stroke="Transparent" Padding="0" HeightRequest="40" IsVisible="False">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnUseAsReferenceClicked" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="6">
+                        <Label Text="&#xe3f4;" FontFamily="MaterialIcons" FontSize="18" TextColor="#D0BCFF" VerticalOptions="Center" />
+                        <Label Text="引用图片" FontSize="13" TextColor="#E6E1E5" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+                <Border Grid.Row="1" Grid.Column="1" BackgroundColor="#2C2C2C" StrokeShape="RoundRectangle 20"
+                        Stroke="Transparent" Padding="0" HeightRequest="40">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnDeleteRecordClicked" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="6">
+                        <Label Text="&#xe872;" FontFamily="MaterialIcons" FontSize="18" TextColor="#F2B8B5" VerticalOptions="Center" />
+                        <Label Text="删除记录" FontSize="13" TextColor="#F2B8B5" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+            </Grid>
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

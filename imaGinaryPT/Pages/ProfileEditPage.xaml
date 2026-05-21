@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="imaGinaryPT.Pages.ProfileEditPage"
+             Title="编辑 Profile"
+             BackgroundColor="#121212"
+             Shell.NavBarIsVisible="False">
+
+    <Shell.BackButtonBehavior>
+        <BackButtonBehavior IsVisible="False" IsEnabled="False" />
+    </Shell.BackButtonBehavior>
+
+    <ScrollView Padding="16">
+        <VerticalStackLayout Spacing="16">
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="配置名称 *" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="12,8">
+                    <Entry x:Name="NameEntry"
+                           Placeholder="例如：生产环境、测试账号"
+                           PlaceholderColor="#938F99"
+                           TextColor="#E6E1E5"
+                           FontSize="15"
+                           MaxLength="50" />
+                </Border>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="API Base URL *" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="12,8">
+                    <Entry x:Name="BaseUrlEntry"
+                           Placeholder="https://www.packyapi.com"
+                           PlaceholderColor="#938F99"
+                           TextColor="#E6E1E5"
+                           FontSize="15"
+                           Keyboard="Url"
+                           MaxLength="200" />
+                </Border>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="API Key *" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="12,8">
+                    <Entry x:Name="ApiKeyEntry"
+                           Placeholder="sk-..."
+                           PlaceholderColor="#938F99"
+                           TextColor="#E6E1E5"
+                           FontSize="15"
+                           IsPassword="True"
+                           MaxLength="200" />
+                </Border>
+                <Label Text="Bearer Token，用于 API 鉴权"
+                       TextColor="#49454F" FontSize="11" Margin="4,0,0,0" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="模型名称" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="12,8">
+                    <Entry x:Name="ModelEntry"
+                           Placeholder="gpt-image-2"
+                           PlaceholderColor="#938F99"
+                           TextColor="#E6E1E5"
+                           FontSize="15"
+                           MaxLength="50" />
+                </Border>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="响应格式" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="4,0">
+                    <Picker x:Name="ResponseFormatPicker"
+                            TextColor="#E6E1E5"
+                            FontSize="15"
+                            Margin="8,0" />
+                </Border>
+                <Label Text="url：返回图片链接；b64_json：返回 Base64 编码数据"
+                       TextColor="#49454F" FontSize="11" Margin="4,0,0,0" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="请求超时（秒）" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="12,8">
+                    <Entry x:Name="TimeoutEntry"
+                           Placeholder="600"
+                           PlaceholderColor="#938F99"
+                           TextColor="#E6E1E5"
+                           FontSize="15"
+                           Keyboard="Numeric"
+                           MaxLength="5" />
+                </Border>
+                <Label Text="图片生成通常需要较长时间，默认 600 秒"
+                       TextColor="#49454F" FontSize="11" Margin="4,0,0,0" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
+                <Label Text="备注" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="12,8">
+                    <Editor x:Name="NotesEditor"
+                            Placeholder="可选的备注信息..."
+                            PlaceholderColor="#938F99"
+                            TextColor="#E6E1E5"
+                            FontSize="14"
+                            HeightRequest="80"
+                            AutoSize="TextChanges"
+                            MaxLength="500" />
+                </Border>
+            </VerticalStackLayout>
+
+            <Button x:Name="SaveBtn"
+                    Text="保存"
+                    FontSize="16"
+                    FontAttributes="Bold"
+                    BackgroundColor="#6750A4"
+                    TextColor="White"
+                    CornerRadius="24"
+                    HeightRequest="48"
+                    Margin="0,8,0,16"
+                    Clicked="OnSaveClicked" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

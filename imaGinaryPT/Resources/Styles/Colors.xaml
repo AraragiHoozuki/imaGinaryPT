@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Material Design 3 Dark Theme Color System -->
+
+    <!-- Primary -->
+    <Color x:Key="Primary">#D0BCFF</Color>
+    <Color x:Key="OnPrimary">#381E72</Color>
+    <Color x:Key="PrimaryContainer">#4F378B</Color>
+    <Color x:Key="OnPrimaryContainer">#EADDFF</Color>
+
+    <!-- Secondary -->
+    <Color x:Key="Secondary">#CCC2DC</Color>
+    <Color x:Key="OnSecondary">#332D41</Color>
+    <Color x:Key="SecondaryContainer">#4A4458</Color>
+    <Color x:Key="OnSecondaryContainer">#E8DEF8</Color>
+
+    <!-- Tertiary -->
+    <Color x:Key="Tertiary">#EFB8C8</Color>
+    <Color x:Key="OnTertiary">#492532</Color>
+    <Color x:Key="TertiaryContainer">#633B48</Color>
+    <Color x:Key="OnTertiaryContainer">#FFD8E4</Color>
+
+    <!-- Error -->
+    <Color x:Key="Error">#F2B8B5</Color>
+    <Color x:Key="OnError">#601410</Color>
+    <Color x:Key="ErrorContainer">#8C1D18</Color>
+    <Color x:Key="OnErrorContainer">#F9DEDC</Color>
+
+    <!-- Surface / Background -->
+    <Color x:Key="Surface">#121212</Color>
+    <Color x:Key="SurfaceContainer">#1E1E1E</Color>
+    <Color x:Key="SurfaceContainerHigh">#2C2C2C</Color>
+    <Color x:Key="SurfaceContainerHighest">#353535</Color>
+
+    <!-- On Surface -->
+    <Color x:Key="OnSurface">#E6E1E5</Color>
+    <Color x:Key="OnSurfaceVariant">#CAC4D0</Color>
+    <Color x:Key="Outline">#938F99</Color>
+    <Color x:Key="OutlineVariant">#49454F</Color>
+    <Color x:Key="InverseSurface">#E6E1E5</Color>
+    <Color x:Key="InverseOnSurface">#313033</Color>
+
+    <!-- Fixed utility colors -->
+    <Color x:Key="White">White</Color>
+    <Color x:Key="Black">Black</Color>
+
+    <!-- Brushes -->
+    <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}"/>
+    <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Secondary}"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource Surface}"/>
+    <SolidColorBrush x:Key="SurfaceContainerBrush" Color="{StaticResource SurfaceContainer}"/>
+    <SolidColorBrush x:Key="OnSurfaceBrush" Color="{StaticResource OnSurface}"/>
+
+</ResourceDictionary>
