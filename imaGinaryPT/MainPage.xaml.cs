@@ -1406,7 +1406,7 @@ namespace imaGinaryPT
             });
             layout.Children.Add(new Label
             {
-                Text = "作者: Zebit",
+                Text = "作者: Georges Zebit",
                 FontSize = 14,
                 TextColor = Color.FromArgb("#E6E1E5"),
                 HorizontalTextAlignment = TextAlignment.Center
@@ -1414,7 +1414,7 @@ namespace imaGinaryPT
 
             var linkLabel = new Label
             {
-                Text = "GitHub: github.com/Zebit/imaGinaryPT",
+                Text = "GitHub: github.com/AraragiHoozuki/imaGinaryPT",
                 FontSize = 13,
                 TextColor = Color.FromArgb("#D0BCFF"),
                 TextDecorations = TextDecorations.Underline,
@@ -1423,7 +1423,7 @@ namespace imaGinaryPT
             var linkTap = new TapGestureRecognizer();
             linkTap.Tapped += async (_, _) =>
             {
-                try { await Launcher.OpenAsync("https://github.com/Zebit/imaGinaryPT"); }
+                try { await Launcher.OpenAsync("https://github.com/AraragiHoozuki/imaGinaryPT"); }
                 catch { }
             };
             linkLabel.GestureRecognizers.Add(linkTap);
