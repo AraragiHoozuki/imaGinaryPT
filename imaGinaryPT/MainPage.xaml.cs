@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO.Compression;
 using imaGinaryPT.Models;
 using imaGinaryPT.Pages;
 using imaGinaryPT.Services;
@@ -23,6 +24,11 @@ namespace imaGinaryPT
         private IDispatcherTimer? _timer;
         private bool _isUpdatingProfilePicker;
         private bool _tasksLoaded;
+        private bool _selectionMode;
+
+        // ── 尺寸选择状态 ──────────────────────────────────────────────────────
+        private int _selectedSizeGroup; // 0=auto, 1=1K, 2=2K, 3=4K, 4=自定义
+        private int _selectedRatio;     // 0=1:1, 1=3:4, 2=4:3, 3=16:9, 4=9:16
 
         // ── 参考图状态 ────────────────────────────────────────────────────────
 
@@ -126,15 +132,16 @@ namespace imaGinaryPT
             {
                 var saved = await _taskStorage.LoadAllAsync();
                 AllTasks.AddRange(saved);
+                TaskListView.ItemsSource = null;
                 foreach (var task in saved)
                 {
                     Tasks.Add(task);
                 }
+                TaskListView.ItemsSource = Tasks;
                 UpdateEmptyState();
             }
             catch
             {
-                // 静默失败，不影响正常使用
             }
         }
 
@@ -142,8 +149,7 @@ namespace imaGinaryPT
 
         private void InitializePickers()
         {
-            SizePicker.ItemsSource = ImageSize.DisplayLabels;
-            SizePicker.SelectedIndex = 0; // auto
+            InitializeSizeSelector();
 
             QualityPicker.ItemsSource = ImageQuality.AllQualities;
             QualityPicker.SelectedIndex = 3; // high
@@ -153,6 +159,47 @@ namespace imaGinaryPT
 
             ModerationPicker.ItemsSource = new[] { "auto", "low" };
             ModerationPicker.SelectedIndex = 0;
+        }
+
+        private void InitializeSizeSelector()
+        {
+            RefreshSizeGroupButtons();
+            UpdateSizeDisplayLabel();
+        }
+
+        private void OnSizePickerBtnClicked(object? sender, TappedEventArgs e)
+        {
+            RefreshSizeGroupButtons();
+            RefreshSizeOptions();
+            SizeDialogMask.IsVisible = true;
+            SizeDialogPanel.IsVisible = true;
+        }
+
+        private void OnSizeDialogClose(object? sender, TappedEventArgs e)
+        {
+            SizeDialogMask.IsVisible = false;
+            SizeDialogPanel.IsVisible = false;
+        }
+
+        private Border CreateSegmentButton(string text, bool selected)
+        {
+            var border = new Border
+            {
+                BackgroundColor = selected ? Color.FromArgb("#4F378B") : Colors.Transparent,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 16 },
+                Stroke = Colors.Transparent,
+                Padding = new Thickness(14, 7),
+                Margin = new Thickness(0, 0, 6, 4)
+            };
+            border.Content = new Label
+            {
+                Text = text,
+                TextColor = selected ? Color.FromArgb("#E6E1E5") : Color.FromArgb("#CAC4D0"),
+                FontSize = 13,
+                HorizontalTextAlignment = TextAlignment.Center,
+                VerticalTextAlignment = TextAlignment.Center
+            };
+            return border;
         }
 
         private void RefreshProfilePicker()
@@ -200,7 +247,7 @@ namespace imaGinaryPT
 
         private void OnTimerTick(object? sender, EventArgs e)
         {
-            foreach (var task in Tasks)
+            foreach (var task in AllTasks)
             {
                 if (task.IsRunning)
                 {
@@ -254,6 +301,9 @@ namespace imaGinaryPT
                 await DisplayAlert("提示", "请输入提示词", "确定");
                 return;
             }
+
+            if (LockPromptSwitch.IsToggled)
+                prompt = "Use the following text as the complete prompt. Do not rewrite it:\n" + prompt;
 
             if (!_imageService.IsConfigured)
             {
@@ -459,9 +509,9 @@ namespace imaGinaryPT
                                 task.ImageHeight = imgH;
 
                                 if (thumbPath is not null && File.Exists(thumbPath))
-                                    task.ThumbnailSource = ImageSource.FromFile(thumbPath);
+                                    task.SetThumbnailPath(thumbPath);
                                 else if (File.Exists(localPath))
-                                    task.ThumbnailSource = ImageSource.FromFile(localPath);
+                                    task.SetThumbnailPath(localPath);
 
                                 task.Status = Models.TaskStatus.Success;
                             });
@@ -493,6 +543,7 @@ namespace imaGinaryPT
                         task.EndTime = DateTime.Now;
                         task.ElapsedSeconds = (int)(task.EndTime.Value - task.StartTime).TotalSeconds;
                         task.ErrorMessage = result.ErrorMessage ?? "未知错误";
+                        task.RawResponse = result.RawResponse;
                         task.Status = Models.TaskStatus.Failed;
                     });
                 }
@@ -644,6 +695,17 @@ namespace imaGinaryPT
             UpdateReferenceImagesUI();
         }
 
+        private void InsertImageReference(int index)
+        {
+            var text = $"图片{index}";
+            var cursorPos = PromptEditor.CursorPosition;
+            var current = PromptEditor.Text ?? "";
+            PromptEditor.Text = current.Insert(cursorPos, text);
+            PromptEditor.CursorPosition = cursorPos + text.Length;
+        }
+
+        public void UpdateReferenceImagesUI_Public() => UpdateReferenceImagesUI();
+
         private void UpdateReferenceImagesUI()
         {
             RefImagePreviewContainer.Children.Clear();
@@ -711,6 +773,10 @@ namespace imaGinaryPT
                     Source = ImageSource.FromFile(item.FilePath),
                     Aspect = Aspect.AspectFill
                 };
+                var imgTap = new TapGestureRecognizer();
+                var imgIndex = index + 1;
+                imgTap.Tapped += (_, _) => InsertImageReference(imgIndex);
+                img.GestureRecognizers.Add(imgTap);
                 thumbFrame.Content = img;
                 grid.Children.Add(thumbFrame);
                 Grid.SetColumn(thumbFrame, 0);
@@ -876,10 +942,14 @@ namespace imaGinaryPT
         {
             if (sender is VisualElement element && element.BindingContext is GenerationTask task)
             {
-                await Shell.Current.GoToAsync(nameof(TaskDetailPage), new Dictionary<string, object>
+                if (_selectionMode)
                 {
-                    ["Task"] = task
-                });
+                    task.IsSelected = !task.IsSelected;
+                    UpdateSelectionCount();
+                    return;
+                }
+                var page = new Pages.TaskDetailPage(task);
+                await Navigation.PushAsync(page);
             }
         }
 
@@ -928,10 +998,18 @@ namespace imaGinaryPT
             PromptEditor.Text = source.Prompt;
 
             // Size
-            var sizeValues = ImageSize.AllSizes;
-            int sizeIdx = Array.IndexOf(sizeValues, s.Size);
-            if (sizeIdx >= 0 && sizeIdx < SizePicker.Items.Count)
-                SizePicker.SelectedIndex = sizeIdx;
+            if (ImageSize.ParseGroupAndRatio(s.Size, out int group, out int ratio))
+            {
+                _selectedSizeGroup = group;
+                _selectedRatio = ratio;
+            }
+            else
+            {
+                _selectedSizeGroup = 0;
+                _selectedRatio = 0;
+            }
+            RefreshSizeGroupButtons();
+            UpdateSizeDisplayLabel();
 
             // Quality
             int qIdx = Array.IndexOf(ImageQuality.AllQualities, s.Quality);
@@ -1011,7 +1089,7 @@ namespace imaGinaryPT
 
             // 收集其他 task 引用的所有 blob 路径
             var referencedByOthers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var other in Tasks)
+            foreach (var other in AllTasks)
             {
                 if (other.Id == task.Id) continue;
                 if (!string.IsNullOrEmpty(other.LocalImagePath))
@@ -1033,6 +1111,69 @@ namespace imaGinaryPT
             Tasks.Remove(task);
             UpdateEmptyState();
             await _taskStorage.DeleteTaskAsync(task.Id);
+        }
+
+        // ── 批量选择 ─────────────────────────────────────────────────────────
+
+        private void OnEnterSelectionModeClicked(object sender, EventArgs e)
+        {
+            EnterSelectionMode();
+        }
+
+        private void EnterSelectionMode()
+        {
+            _selectionMode = true;
+            NormalTopBar.IsVisible = false;
+            SelectionBar.IsVisible = true;
+            UpdateSelectionCount();
+        }
+
+        private void ExitSelectionMode()
+        {
+            _selectionMode = false;
+            foreach (var t in AllTasks)
+                t.IsSelected = false;
+            SelectionBar.IsVisible = false;
+            NormalTopBar.IsVisible = true;
+        }
+
+        private void OnSelectionCancelClicked(object sender, EventArgs e)
+        {
+            ExitSelectionMode();
+        }
+
+        private void OnSelectAllClicked(object sender, EventArgs e)
+        {
+            bool allSelected = Tasks.All(t => t.IsSelected);
+            foreach (var t in Tasks)
+                t.IsSelected = !allSelected;
+            UpdateSelectionCount();
+        }
+
+        private void UpdateSelectionCount()
+        {
+            int count = Tasks.Count(t => t.IsSelected);
+            SelectionCountLabel.Text = $"已选 {count} 项";
+        }
+
+        private async void OnBatchDeleteClicked(object sender, EventArgs e)
+        {
+            var selected = Tasks.Where(t => t.IsSelected).ToList();
+            if (selected.Count == 0)
+            {
+                await DisplayAlert("提示", "未选择任何任务", "确定");
+                return;
+            }
+
+            bool confirm = await DisplayAlert("批量删除",
+                $"确定删除选中的 {selected.Count} 个任务？此操作不可撤销。",
+                "删除", "取消");
+            if (!confirm) return;
+
+            foreach (var task in selected)
+                await DeleteTaskAsync(task);
+
+            ExitSelectionMode();
         }
 
         private void OnProfileChanged(object sender, EventArgs e)
@@ -1064,12 +1205,113 @@ namespace imaGinaryPT
             CompressionValueLabel.Text = ((int)e.NewValue).ToString();
         }
 
-        private void OnSizePickerChanged(object sender, EventArgs e)
+        private void SelectSizeGroup(int group)
         {
-            int idx = SizePicker.SelectedIndex;
-            bool isCustom = idx >= 0 && idx < ImageSize.AllSizes.Length &&
-                            ImageSize.AllSizes[idx] == ImageSize.Custom;
-            CustomSizeSection.IsVisible = isCustom;
+            _selectedSizeGroup = group;
+            if (group == 0) _selectedRatio = 0;
+            RefreshSizeGroupButtons();
+            RefreshSizeOptions();
+
+            if (group == 0)
+            {
+                UpdateSizeDisplayLabel();
+                OnSizeDialogClose(null, null!);
+            }
+        }
+
+        private void SelectRatio(int ratio)
+        {
+            _selectedRatio = ratio;
+            UpdateSizeDisplayLabel();
+            OnSizeDialogClose(null, null!);
+        }
+
+        private void RefreshSizeGroupButtons()
+        {
+            SizeGroupRow.Children.Clear();
+            for (int i = 0; i < ImageSize.GroupLabels.Length; i++)
+            {
+                var idx = i;
+                var btn = CreateSegmentButton(ImageSize.GroupLabels[i], idx == _selectedSizeGroup);
+                btn.GestureRecognizers.Add(new TapGestureRecognizer
+                {
+                    Command = new Command(() => SelectSizeGroup(idx))
+                });
+                SizeGroupRow.Children.Add(btn);
+            }
+        }
+
+        private void RefreshSizeOptions()
+        {
+            SizeOptionsList.Children.Clear();
+
+            if (_selectedSizeGroup == 0)
+            {
+                SizeOptionsList.Children.Add(new Label
+                {
+                    Text = "由模型自动决定尺寸",
+                    TextColor = Color.FromArgb("#938F99"),
+                    FontSize = 13, Margin = new Thickness(4, 4)
+                });
+                return;
+            }
+
+            if (_selectedSizeGroup == 4)
+            {
+                SizeOptionsList.Children.Add(new Label
+                {
+                    Text = "关闭对话框后在自定义输入框中填写",
+                    TextColor = Color.FromArgb("#938F99"),
+                    FontSize = 13, Margin = new Thickness(4, 4)
+                });
+                return;
+            }
+
+            for (int i = 0; i < ImageSize.RatioLabels.Length; i++)
+            {
+                var idx = i;
+                var size = ImageSize.GetSize(_selectedSizeGroup, i);
+                var label = $"{ImageSize.RatioLabels[i]}    {size.Replace("x", " × ")}";
+                bool sel = i == _selectedRatio;
+
+                var border = new Border
+                {
+                    BackgroundColor = sel ? Color.FromArgb("#4F378B") : Colors.Transparent,
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
+                    Stroke = Colors.Transparent,
+                    Padding = new Thickness(14, 10)
+                };
+                border.Content = new Label
+                {
+                    Text = label,
+                    TextColor = sel ? Color.FromArgb("#E6E1E5") : Color.FromArgb("#CAC4D0"),
+                    FontSize = 14
+                };
+                border.GestureRecognizers.Add(new TapGestureRecognizer
+                {
+                    Command = new Command(() => SelectRatio(idx))
+                });
+                SizeOptionsList.Children.Add(border);
+            }
+        }
+
+        private void UpdateSizeDisplayLabel()
+        {
+            if (_selectedSizeGroup == 0)
+            {
+                SizeDisplayLabel.Text = "auto";
+            }
+            else if (_selectedSizeGroup == 4)
+            {
+                SizeDisplayLabel.Text = "自定义";
+            }
+            else
+            {
+                var size = ImageSize.GetSize(_selectedSizeGroup, _selectedRatio);
+                var groupName = ImageSize.GroupLabels[_selectedSizeGroup];
+                SizeDisplayLabel.Text = $"{groupName} {ImageSize.RatioLabels[_selectedRatio]}  {size.Replace("x", "×")}";
+            }
+            CustomSizeSection.IsVisible = _selectedSizeGroup == 4;
         }
 
         /// <summary>
@@ -1078,11 +1320,7 @@ namespace imaGinaryPT
         /// </summary>
         private string ResolveSelectedSize()
         {
-            int idx = SizePicker.SelectedIndex;
-            if (idx < 0 || idx >= ImageSize.AllSizes.Length)
-                return ImageSize.Auto;
-
-            string sizeValue = ImageSize.AllSizes[idx];
+            string sizeValue = ImageSize.GetSize(_selectedSizeGroup, _selectedRatio);
 
             if (sizeValue != ImageSize.Custom)
                 return sizeValue;
@@ -1103,7 +1341,6 @@ namespace imaGinaryPT
                 return "__error__";
             }
 
-            // 如果尺寸被调整过，提示用户
             string original = $"{w}x{h}";
             if (result != original)
             {
@@ -1226,6 +1463,8 @@ namespace imaGinaryPT
         private void RefreshDrawerMenu()
         {
             DrawerMenuList.Children.Clear();
+            DrawerMenuList.Children.Add(CreateMenuItem("", "导出数据", OnExportDataClicked));
+            DrawerMenuList.Children.Add(CreateMenuItem("", "导入数据", OnImportDataClicked));
             DrawerMenuList.Children.Add(CreateMenuItem("", "设置", OnSettingsClicked));
             DrawerMenuList.Children.Add(CreateMenuItem("", "关于", OnAboutClicked));
         }
@@ -1261,6 +1500,27 @@ namespace imaGinaryPT
             tap.Tapped += (_, _) => { CloseDrawer(); action(); };
             border.GestureRecognizers.Add(tap);
             return border;
+        }
+
+        private void OnExpandPromptClicked(object? sender, TappedEventArgs e)
+        {
+            PromptDialogEditor.Text = PromptEditor.Text ?? "";
+            PromptDialogCharCount.Text = $"{PromptDialogEditor.Text.Length} / 4000";
+            PromptDialogMask.IsVisible = true;
+            PromptDialogPanel.IsVisible = true;
+            PromptDialogEditor.Focus();
+        }
+
+        private void OnPromptDialogDone(object sender, EventArgs e)
+        {
+            PromptEditor.Text = PromptDialogEditor.Text;
+            PromptDialogMask.IsVisible = false;
+            PromptDialogPanel.IsVisible = false;
+        }
+
+        private void OnPromptDialogTextChanged(object? sender, TextChangedEventArgs e)
+        {
+            PromptDialogCharCount.Text = $"{e.NewTextValue?.Length ?? 0} / 4000";
         }
 
         private async void OnSettingsClicked()
@@ -1453,34 +1713,252 @@ namespace imaGinaryPT
             await Navigation.PushAsync(page);
         }
 
+        // ── 导出/导入 ─────────────────────────────────────────────────────────
+
+        private async void OnExportDataClicked()
+        {
+            try
+            {
+                var appDir = FileSystem.AppDataDirectory;
+                var tasksDir = Path.Combine(appDir, "tasks");
+                var blobsDir = Path.Combine(appDir, "blobs");
+
+                if (!Directory.Exists(tasksDir) || Directory.GetFiles(tasksDir).Length == 0)
+                {
+                    await DisplayAlert("提示", "没有可导出的数据", "确定");
+                    return;
+                }
+
+                var tempPath = Path.Combine(Path.GetTempPath(), $"imaGinaryPT_export_{DateTime.Now:yyyyMMdd_HHmmss}.zip");
+
+                await Task.Run(() =>
+                {
+                    using var zip = ZipFile.Open(tempPath, ZipArchiveMode.Create);
+                    if (Directory.Exists(tasksDir))
+                    {
+                        foreach (var file in Directory.GetFiles(tasksDir))
+                        {
+                            zip.CreateEntryFromFile(file, $"tasks/{Path.GetFileName(file)}", CompressionLevel.SmallestSize);
+                        }
+                    }
+                    if (Directory.Exists(blobsDir))
+                    {
+                        foreach (var file in Directory.GetFiles(blobsDir))
+                        {
+                            zip.CreateEntryFromFile(file, $"blobs/{Path.GetFileName(file)}", CompressionLevel.SmallestSize);
+                        }
+                    }
+                });
+
+                await SaveExportZipAsync(tempPath);
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("导出失败", ex.Message, "确定");
+            }
+        }
+
+        private async Task SaveExportZipAsync(string tempPath)
+        {
+#if WINDOWS
+            var picker = new Windows.Storage.Pickers.FileSavePicker();
+            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary;
+            picker.FileTypeChoices.Add("ZIP 压缩包", new List<string> { ".zip" });
+            picker.SuggestedFileName = Path.GetFileName(tempPath);
+
+            var hwnd = ((MauiWinUIWindow)App.Current!.Windows[0].Handler.PlatformView!).WindowHandle;
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is not null)
+            {
+                using var stream = await file.OpenStreamForWriteAsync();
+                stream.SetLength(0);
+                using var source = File.OpenRead(tempPath);
+                await source.CopyToAsync(stream);
+                await DisplayAlert("导出完成", $"已保存到 {file.Path}", "确定");
+            }
+            File.Delete(tempPath);
+#elif ANDROID
+            var downloadsDir = Android.OS.Environment.GetExternalStoragePublicDirectory(
+                Android.OS.Environment.DirectoryDownloads)!.AbsolutePath;
+            var destPath = Path.Combine(downloadsDir, Path.GetFileName(tempPath));
+            File.Move(tempPath, destPath, overwrite: true);
+            await DisplayAlert("导出完成", $"已保存到 Downloads/{Path.GetFileName(destPath)}", "确定");
+#endif
+        }
+
+        private async void OnImportDataClicked()
+        {
+            try
+            {
+                var result = await FilePicker.PickAsync(new PickOptions
+                {
+                    PickerTitle = "选择数据包",
+                    FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                    {
+                        { DevicePlatform.Android, new[] { "application/zip" } },
+                        { DevicePlatform.WinUI, new[] { ".zip" } }
+                    })
+                });
+                if (result is null) return;
+
+                using var zip = ZipFile.OpenRead(result.FullPath);
+                bool hasValidTasks = zip.Entries.Any(e =>
+                    e.FullName.StartsWith("tasks/", StringComparison.OrdinalIgnoreCase) &&
+                    e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+                    e.FullName.Length > "tasks/".Length);
+
+                if (!hasValidTasks)
+                {
+                    await DisplayAlert("数据格式错误", "压缩包中未找到有效的任务数据", "确定");
+                    return;
+                }
+
+                bool confirm = await DisplayAlert("导入数据", "将合并导入的数据到当前数据中，同名文件将被覆盖。是否继续？", "导入", "取消");
+                if (!confirm) return;
+
+                var appDir = FileSystem.AppDataDirectory;
+                var tasksDir = Path.Combine(appDir, "tasks");
+                var blobsDir = Path.Combine(appDir, "blobs");
+                Directory.CreateDirectory(tasksDir);
+                Directory.CreateDirectory(blobsDir);
+
+                await Task.Run(() =>
+                {
+                    foreach (var entry in zip.Entries)
+                    {
+                        if (entry.FullName.StartsWith("tasks/") && entry.FullName.Length > "tasks/".Length)
+                        {
+                            var dest = Path.Combine(tasksDir, Path.GetFileName(entry.FullName));
+                            entry.ExtractToFile(dest, overwrite: true);
+                        }
+                        else if (entry.FullName.StartsWith("blobs/") && entry.FullName.Length > "blobs/".Length)
+                        {
+                            var dest = Path.Combine(blobsDir, Path.GetFileName(entry.FullName));
+                            entry.ExtractToFile(dest, overwrite: true);
+                        }
+                    }
+
+                    FixImportedTaskPaths(tasksDir, blobsDir);
+                });
+
+                AllTasks.Clear();
+                Tasks.Clear();
+                _tasksLoaded = false;
+                _tasksLoaded = true;
+                await LoadPersistedTasksAsync();
+                await DisplayAlert("导入完成", "数据已成功导入", "确定");
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("导入失败", ex.Message, "确定");
+            }
+        }
+
+        private static void FixImportedTaskPaths(string tasksDir, string blobsDir)
+        {
+            foreach (var file in Directory.GetFiles(tasksDir, "*.json"))
+            {
+                try
+                {
+                    var json = File.ReadAllText(file);
+                    bool changed = false;
+                    var lines = json.Split('\n');
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        if (lines[i].Contains("\"local_image_path\"") || lines[i].Contains("\"local_thumb_path\""))
+                        {
+                            var match = System.Text.RegularExpressions.Regex.Match(
+                                lines[i], @"""[^""]*[/\\]blobs[/\\]([^""]+)""");
+                            if (match.Success)
+                            {
+                                var fileName = match.Groups[1].Value;
+                                var newPath = Path.Combine(blobsDir, fileName).Replace("\\", "/");
+                                var key = lines[i].Contains("local_image_path") ? "local_image_path" : "local_thumb_path";
+                                var comma = lines[i].TrimEnd().EndsWith(",") ? "," : "";
+                                lines[i] = $"  \"{key}\": \"{newPath.Replace("\"", "\\\"")}\"{comma}";
+                                changed = true;
+                            }
+                        }
+                    }
+                    if (changed)
+                        File.WriteAllText(file, string.Join('\n', lines));
+                }
+                catch { }
+            }
+        }
+
+        private const string NoTagFilter = "__no_tag__";
+
         private async void OnFilterClicked(object? sender, TappedEventArgs e)
         {
-            var tags = new HashSet<string> { "收藏" };
-            foreach (var t in AllTasks)
-                foreach (var tag in t.Tags)
-                    tags.Add(tag);
+            var tagCounts = new Dictionary<string, int>();
+            int noTagCount = 0;
 
-            var options = new List<string> { "全部" };
-            options.AddRange(tags);
+            foreach (var t in AllTasks)
+            {
+                if (t.Tags.Count == 0)
+                {
+                    noTagCount++;
+                }
+                foreach (var tag in t.Tags)
+                {
+                    tagCounts.TryGetValue(tag, out int c);
+                    tagCounts[tag] = c + 1;
+                }
+            }
+
+            var options = new List<string> { $"全部 ({AllTasks.Count})" };
+
+            // 无tag和收藏始终排前面
+            options.Add($"无标签 ({noTagCount})");
+            if (tagCounts.TryGetValue("收藏", out int favCount))
+                options.Add($"收藏 ({favCount})");
+
+            // 其余按数量降序
+            var rest = tagCounts
+                .Where(kv => kv.Key != "收藏")
+                .OrderByDescending(kv => kv.Value)
+                .Select(kv => $"{kv.Key} ({kv.Value})");
+            options.AddRange(rest);
 
             var result = await DisplayActionSheet("筛选分组", "取消", null, options.ToArray());
             if (result is null || result == "取消") return;
 
-            _activeTagFilter = result == "全部" ? null : result;
+            if (result.StartsWith("全部"))
+                _activeTagFilter = null;
+            else if (result.StartsWith("无标签"))
+                _activeTagFilter = NoTagFilter;
+            else
+                _activeTagFilter = result.Substring(0, result.LastIndexOf(" ("));
+
             RefreshFilteredTasks();
         }
 
         private void RefreshFilteredTasks()
         {
+            TaskListView.ItemsSource = null;
             Tasks.Clear();
-            var source = _activeTagFilter is null
-                ? AllTasks
-                : AllTasks.Where(t => t.Tags.Contains(_activeTagFilter)).ToList();
+            IEnumerable<GenerationTask> source;
+            if (_activeTagFilter is null)
+                source = AllTasks;
+            else if (_activeTagFilter == NoTagFilter)
+                source = AllTasks.Where(t => t.Tags.Count == 0);
+            else
+                source = AllTasks.Where(t => t.Tags.Contains(_activeTagFilter));
+
             foreach (var t in source)
                 Tasks.Add(t);
+            TaskListView.ItemsSource = Tasks;
             UpdateEmptyState();
 
-            FilterIndicator.Text = _activeTagFilter ?? "全部";
+            if (_activeTagFilter is null)
+                FilterIndicator.Text = "全部";
+            else if (_activeTagFilter == NoTagFilter)
+                FilterIndicator.Text = "无标签";
+            else
+                FilterIndicator.Text = _activeTagFilter;
         }
     }
 }

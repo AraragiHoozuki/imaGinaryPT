@@ -38,6 +38,12 @@ namespace imaGinaryPT.Models
         public string Model { get; set; } = "gpt-image-2";
 
         /// <summary>
+        /// API 格式：gpt-image / grok-imagine
+        /// </summary>
+        [JsonPropertyName("api_format")]
+        public string ApiFormat { get; set; } = "gpt-image";
+
+        /// <summary>
         /// 响应格式：url / b64_json
         /// </summary>
         [JsonPropertyName("response_format")]
@@ -86,6 +92,7 @@ namespace imaGinaryPT.Models
             ApiBaseUrl = ApiBaseUrl,
             ApiKey = ApiKey,
             Model = Model,
+            ApiFormat = ApiFormat,
             ResponseFormat = ResponseFormat,
             TimeoutSeconds = TimeoutSeconds,
             CreatedAt = CreatedAt,

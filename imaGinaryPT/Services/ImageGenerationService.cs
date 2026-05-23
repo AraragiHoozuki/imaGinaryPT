@@ -33,6 +33,7 @@ namespace imaGinaryPT.Services
         private HttpClient _httpClient;
         private string _apiKey = string.Empty;
         private string _baseUrl = DefaultBaseUrl;
+        private string _apiFormat = "gpt-image";
         private int _timeoutSeconds = 600;
         private bool _disposed;
 
@@ -59,11 +60,12 @@ namespace imaGinaryPT.Services
         public bool IsConfigured => !string.IsNullOrWhiteSpace(_apiKey);
 
         /// <inheritdoc/>
-        public void UpdateConfiguration(string apiKey, string baseUrl, int timeoutSeconds = 600)
+        public void UpdateConfiguration(string apiKey, string baseUrl, int timeoutSeconds = 600, string apiFormat = "gpt-image")
         {
             _apiKey = apiKey?.Trim() ?? string.Empty;
             _baseUrl = NormalizeBaseUrl(baseUrl);
             _timeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : 600;
+            _apiFormat = apiFormat ?? "gpt-image";
 
             // 重建 HttpClient 以使新的 BaseAddress 和超时生效
             // 注意：不销毁旧客户端，因为可能有进行中的请求正在使用它
@@ -87,12 +89,15 @@ namespace imaGinaryPT.Services
             var client = _httpClient;
             var apiKey = _apiKey;
             var timeout = _timeoutSeconds;
+            var apiFormat = _apiFormat;
 
             // ── 构建请求体 ────────────────────────────────────────────────────
             string requestJson;
             try
             {
-                requestJson = JsonSerializer.Serialize(request, JsonOptions);
+                requestJson = apiFormat == "grok-imagine"
+                    ? BuildGrokGenerationJson(request)
+                    : JsonSerializer.Serialize(request, JsonOptions);
             }
             catch (Exception ex)
             {
@@ -159,6 +164,10 @@ namespace imaGinaryPT.Services
             var client = _httpClient;
             var apiKey = _apiKey;
             var timeout = _timeoutSeconds;
+            var apiFormat = _apiFormat;
+
+            if (apiFormat == "grok-imagine")
+                return await EditImageGrokAsync(request, client, apiKey, timeout, cancellationToken);
 
             // ── 构建 multipart/form-data 内容 ─────────────────────────────────
             MultipartFormDataContent formContent;
@@ -264,7 +273,7 @@ namespace imaGinaryPT.Services
 
             // 错误响应，尝试解析错误详情
             string errorMessage = BuildErrorMessage(httpResponse.StatusCode, responseBody);
-            return ImageGenerationResult.Failure(errorMessage);
+            return ImageGenerationResult.Failure(errorMessage, rawResponse: responseBody);
         }
 
         /// <summary>
@@ -318,7 +327,7 @@ namespace imaGinaryPT.Services
             };
 
             // 添加 User-Agent 头，防止部分 API 因缺少 UA 拒绝请求
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("imaGinaryPT/1.0 (MAUI)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36");
 
             return client;
         }
@@ -442,6 +451,218 @@ namespace imaGinaryPT.Services
                 ".bmp" => "image/bmp",
                 _ => "application/octet-stream"
             };
+        }
+
+        // ── Grok Imagine 格式支持 ─────────────────────────────────────────────
+
+        private static (string? AspectRatio, string? Resolution) ConvertSizeToGrokParams(string size)
+        {
+            if (string.IsNullOrEmpty(size) || size == "auto")
+                return ("auto", null);
+
+            if (ImageSize.ParseGroupAndRatio(size, out int group, out int ratio))
+            {
+                string aspectRatio = ratio switch
+                {
+                    0 => "1:1",
+                    1 => "3:4",
+                    2 => "4:3",
+                    3 => "16:9",
+                    4 => "9:16",
+                    _ => "1:1"
+                };
+                if (group == 0) return ("auto", null);
+                string resolution = group >= 2 ? "2k" : "1k";
+                return (aspectRatio, resolution);
+            }
+
+            if (SizeValidator.TryParse(size, out int w, out int h))
+            {
+                string ar = GuessBestAspectRatio(w, h);
+                string res = (long)w * h > 1024 * 1024 ? "2k" : "1k";
+                return (ar, res);
+            }
+
+            return ("auto", null);
+        }
+
+        private static string GuessBestAspectRatio(int w, int h)
+        {
+            double target = (double)w / h;
+            var candidates = new (string Label, double Value)[]
+            {
+                ("1:1", 1.0), ("3:4", 0.75), ("4:3", 4.0/3),
+                ("16:9", 16.0/9), ("9:16", 9.0/16),
+                ("3:2", 1.5), ("2:3", 2.0/3),
+                ("2:1", 2.0), ("1:2", 0.5)
+            };
+            string best = "1:1";
+            double bestDiff = double.MaxValue;
+            foreach (var (label, value) in candidates)
+            {
+                double diff = Math.Abs(target - value);
+                if (diff < bestDiff) { bestDiff = diff; best = label; }
+            }
+            return best;
+        }
+
+        private static string BuildGrokGenerationJson(ImageGenerationRequest request)
+        {
+            var (aspectRatio, resolution) = ConvertSizeToGrokParams(request.Size);
+            using var ms = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(ms))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("model", request.Model);
+                writer.WriteString("prompt", request.Prompt);
+                writer.WriteNumber("n", request.N);
+                if (aspectRatio is not null)
+                    writer.WriteString("aspect_ratio", aspectRatio);
+                if (resolution is not null)
+                    writer.WriteString("resolution", resolution);
+                writer.WriteString("quality", request.Quality);
+                writer.WriteString("response_format", request.ResponseFormat);
+                if (request.OutputFormat is not null)
+                    writer.WriteString("output_format", request.OutputFormat);
+                if (request.OutputCompression.HasValue)
+                    writer.WriteNumber("output_compression", request.OutputCompression.Value);
+                if (request.Background is not null)
+                    writer.WriteString("background", request.Background);
+                if (request.Moderation is not null)
+                    writer.WriteString("moderation", request.Moderation);
+                if (request.User is not null)
+                    writer.WriteString("user", request.User);
+                writer.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(ms.ToArray());
+        }
+
+        private async Task<ImageGenerationResult> EditImageGrokAsync(
+            ImageEditRequest request, HttpClient client, string apiKey,
+            int timeout, CancellationToken cancellationToken)
+        {
+            string requestJson;
+            try
+            {
+                requestJson = await BuildGrokEditJsonAsync(request, cancellationToken);
+            }
+            catch (FileNotFoundException ex)
+            {
+                return ImageGenerationResult.Failure($"图片文件未找到：{ex.FileName}", ex);
+            }
+            catch (Exception ex)
+            {
+                return ImageGenerationResult.Failure($"构建请求内容失败：{ex.Message}", ex);
+            }
+
+            using var content = new StringContent(requestJson, Encoding.UTF8, "application/json");
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, EditsEndpoint) { Content = content };
+            httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
+
+            HttpResponseMessage httpResponse;
+            try
+            {
+                httpResponse = await client
+                    .SendAsync(httpRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return ImageGenerationResult.Failure("请求已被用户取消。");
+            }
+            catch (TaskCanceledException)
+            {
+                return ImageGenerationResult.Failure(
+                    $"请求超时（超过 {timeout} 秒），图片编辑可能需要更长时间，请在 Profile 中调整超时时间。");
+            }
+            catch (HttpRequestException ex)
+            {
+                return ImageGenerationResult.Failure($"网络请求失败：{ex.Message}", ex);
+            }
+
+            using (httpResponse)
+            {
+                return await ParseResponseAsync(httpResponse, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task<string> BuildGrokEditJsonAsync(
+            ImageEditRequest request, CancellationToken cancellationToken)
+        {
+            var imagePaths = request.ImageFilePaths ?? (
+                !string.IsNullOrWhiteSpace(request.ImageFilePath)
+                    ? new List<string> { request.ImageFilePath }
+                    : new List<string>());
+
+            var dataUris = new List<string>();
+            foreach (var path in imagePaths)
+            {
+                if (!File.Exists(path))
+                    throw new FileNotFoundException("图片文件不存在", path);
+                var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+                var mime = GuessMediaType(path);
+                dataUris.Add($"data:{mime};base64,{Convert.ToBase64String(bytes)}");
+            }
+
+            if (dataUris.Count == 0 && request.ImageStream is not null)
+            {
+                using var ms = new MemoryStream();
+                await request.ImageStream.CopyToAsync(ms, cancellationToken).ConfigureAwait(false);
+                var mime = GuessMediaType(request.ImageFileName);
+                dataUris.Add($"data:{mime};base64,{Convert.ToBase64String(ms.ToArray())}");
+            }
+
+            var (aspectRatio, resolution) = ConvertSizeToGrokParams(request.Size);
+
+            using var jsonMs = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(jsonMs))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("model", request.Model);
+                writer.WriteString("prompt", request.Prompt);
+                WriteGrokImageFields(writer, dataUris);
+                if (aspectRatio is not null)
+                    writer.WriteString("aspect_ratio", aspectRatio);
+                if (resolution is not null)
+                    writer.WriteString("resolution", resolution);
+                writer.WriteNumber("n", request.N);
+                writer.WriteString("quality", request.Quality);
+                writer.WriteString("response_format", request.ResponseFormat);
+                if (request.OutputFormat is not null)
+                    writer.WriteString("output_format", request.OutputFormat);
+                if (request.OutputCompression.HasValue)
+                    writer.WriteNumber("output_compression", request.OutputCompression.Value);
+                if (request.Moderation is not null)
+                    writer.WriteString("moderation", request.Moderation);
+                if (request.User is not null)
+                    writer.WriteString("user", request.User);
+                writer.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(jsonMs.ToArray());
+        }
+
+        private static void WriteGrokImageFields(Utf8JsonWriter writer, List<string> dataUris)
+        {
+            if (dataUris.Count == 1)
+            {
+                writer.WriteStartObject("image");
+                writer.WriteString("type", "image_url");
+                writer.WriteString("url", dataUris[0]);
+                writer.WriteEndObject();
+            }
+            else if (dataUris.Count > 1)
+            {
+                writer.WriteStartArray("images");
+                foreach (var uri in dataUris)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("type", "image_url");
+                    writer.WriteString("url", uri);
+                    writer.WriteEndObject();
+                }
+                writer.WriteEndArray();
+            }
         }
 
         // ── IDisposable ───────────────────────────────────────────────────────

@@ -12,6 +12,7 @@ namespace imaGinaryPT.Pages
         private bool _loaded;
 
         private static readonly string[] ResponseFormats = ["url", "b64_json"];
+        private static readonly string[] ApiFormats = ["gpt-image", "grok-imagine"];
 
         /// <summary>
         /// 通过 Profile ID 传递要编辑的 Profile。
@@ -45,6 +46,8 @@ namespace imaGinaryPT.Pages
 
             ResponseFormatPicker.ItemsSource = ResponseFormats;
             ResponseFormatPicker.SelectedIndex = 0;
+            ApiFormatPicker.ItemsSource = ApiFormats;
+            ApiFormatPicker.SelectedIndex = 0;
             _loaded = true;
         }
 
@@ -68,6 +71,10 @@ namespace imaGinaryPT.Pages
             // 设置 ResponseFormat Picker
             var idx = Array.IndexOf(ResponseFormats, _profile.ResponseFormat);
             ResponseFormatPicker.SelectedIndex = idx >= 0 ? idx : 0;
+
+            // 设置 ApiFormat Picker
+            var fmtIdx = Array.IndexOf(ApiFormats, _profile.ApiFormat);
+            ApiFormatPicker.SelectedIndex = fmtIdx >= 0 ? fmtIdx : 0;
         }
 
         private async void OnSaveClicked(object sender, EventArgs e)
@@ -103,6 +110,7 @@ namespace imaGinaryPT.Pages
             _profile.ApiBaseUrl = baseUrl;
             _profile.ApiKey = apiKey;
             _profile.Model = ModelEntry.Text?.Trim() ?? "gpt-image-2";
+            _profile.ApiFormat = ApiFormatPicker.SelectedItem as string ?? "gpt-image";
             _profile.ResponseFormat = ResponseFormatPicker.SelectedItem as string ?? "url";
             _profile.TimeoutSeconds = int.TryParse(TimeoutEntry.Text?.Trim(), out int timeout) && timeout > 0
                 ? timeout : 600;

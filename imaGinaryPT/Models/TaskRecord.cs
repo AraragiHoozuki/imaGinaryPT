@@ -105,14 +105,14 @@ namespace imaGinaryPT.Models
                 tags: Tags
             );
 
-            // 从本地缩略图加载 ImageSource
+            // 异步延迟加载缩略图
             if (!string.IsNullOrEmpty(LocalThumbPath) && File.Exists(LocalThumbPath))
             {
-                task.ThumbnailSource = ImageSource.FromFile(LocalThumbPath);
+                task.SetThumbnailPath(LocalThumbPath);
             }
             else if (!string.IsNullOrEmpty(LocalImagePath) && File.Exists(LocalImagePath))
             {
-                task.ThumbnailSource = ImageSource.FromFile(LocalImagePath);
+                task.SetThumbnailPath(LocalImagePath);
             }
 
             return task;

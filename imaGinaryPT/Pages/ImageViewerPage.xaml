@@ -6,6 +6,10 @@
              BackgroundColor="#000000"
              Shell.NavBarIsVisible="False">
 
+    <Shell.BackButtonBehavior>
+        <BackButtonBehavior IsVisible="False" IsEnabled="False" />
+    </Shell.BackButtonBehavior>
+
     <Grid x:Name="RootGrid">
         <!-- 关闭按钮 -->
         <Button Text="✕" FontSize="20" TextColor="White" BackgroundColor="#80000000"

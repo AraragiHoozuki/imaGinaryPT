@@ -60,14 +60,14 @@ namespace imaGinaryPT.Models
         public TaskStatus Status
         {
             get => _status;
-            set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(StatusColor)); OnPropertyChanged(nameof(IsRunning)); }
+            set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(CardStatusText)); OnPropertyChanged(nameof(StatusColor)); OnPropertyChanged(nameof(CardDotColor)); OnPropertyChanged(nameof(IsRunning)); OnPropertyChanged(nameof(IsNotRunningOrPending)); }
         }
 
         private int _elapsedSeconds;
         public int ElapsedSeconds
         {
             get => _elapsedSeconds;
-            set { _elapsedSeconds = value; OnPropertyChanged(); OnPropertyChanged(nameof(ElapsedDisplay)); }
+            set { _elapsedSeconds = value; OnPropertyChanged(); OnPropertyChanged(nameof(ElapsedDisplay)); OnPropertyChanged(nameof(CardStatusText)); }
         }
 
         private DateTime? _endTime;
@@ -78,10 +78,57 @@ namespace imaGinaryPT.Models
         }
 
         private ImageSource? _thumbnailSource;
+        private string? _thumbnailPath;
+        private byte[]? _thumbnailBytes;
+        private bool _thumbnailLoading;
+
         public ImageSource? ThumbnailSource
         {
-            get => _thumbnailSource;
+            get
+            {
+                if (_thumbnailSource is null && !_thumbnailLoading && _thumbnailPath is not null)
+                {
+                    _thumbnailLoading = true;
+                    LoadThumbnailBytesAsync();
+                }
+                return _thumbnailSource;
+            }
             set { _thumbnailSource = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasThumbnail)); }
+        }
+
+        public void SetThumbnailPath(string? path)
+        {
+            _thumbnailPath = path;
+            _thumbnailSource = null;
+            _thumbnailBytes = null;
+            _thumbnailLoading = false;
+            OnPropertyChanged(nameof(ThumbnailSource));
+            OnPropertyChanged(nameof(HasThumbnail));
+        }
+
+        private async void LoadThumbnailBytesAsync()
+        {
+            try
+            {
+                var bytes = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    if (_thumbnailPath is null || !File.Exists(_thumbnailPath)) return null;
+                    return File.ReadAllBytes(_thumbnailPath);
+                });
+                if (bytes is not null)
+                {
+                    _thumbnailBytes = bytes;
+                    MainThread.BeginInvokeOnMainThread(() =>
+                    {
+                        ThumbnailSource = ImageSource.FromStream(() => new MemoryStream(_thumbnailBytes));
+                    });
+                }
+                else
+                {
+                    _thumbnailLoading = false;
+                }
+            }
+            catch { _thumbnailLoading = false; }
         }
 
         private string? _imageUrl;
@@ -110,6 +157,20 @@ namespace imaGinaryPT.Models
         {
             get => _errorMessage;
             set { _errorMessage = value; OnPropertyChanged(); }
+        }
+
+        private string? _rawResponse;
+        public string? RawResponse
+        {
+            get => _rawResponse;
+            set { _rawResponse = value; OnPropertyChanged(); }
+        }
+
+        private bool _isSelected;
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set { _isSelected = value; OnPropertyChanged(); }
         }
 
         // ── 本地存储路径 ──────────────────────────────────────────────────────
@@ -162,8 +223,9 @@ namespace imaGinaryPT.Models
             }
         }
 
-        public bool HasThumbnail => ThumbnailSource is not null;
+        public bool HasThumbnail => ThumbnailSource is not null || _thumbnailPath is not null;
         public bool IsRunning => Status == TaskStatus.Running || Status == TaskStatus.Pending;
+        public bool IsNotRunningOrPending => !IsRunning;
         public bool HasResolution => ImageWidth > 0 && ImageHeight > 0;
         public string ResolutionDisplay => HasResolution ? $"{ImageWidth}×{ImageHeight}" : "";
 
@@ -177,6 +239,15 @@ namespace imaGinaryPT.Models
             _ => ""
         };
 
+        public string CardStatusText => Status switch
+        {
+            TaskStatus.Success => Settings.ProfileName,
+            TaskStatus.Running or TaskStatus.Pending => ElapsedDisplay,
+            TaskStatus.Failed => ElapsedDisplay,
+            TaskStatus.Cancelled => "已取消",
+            _ => ""
+        };
+
         public Color StatusColor => Status switch
         {
             TaskStatus.Pending => Colors.Gray,
@@ -185,6 +256,14 @@ namespace imaGinaryPT.Models
             TaskStatus.Failed => Color.FromArgb("#F44336"),
             TaskStatus.Cancelled => Colors.Gray,
             _ => Colors.Gray
+        };
+
+        public Color CardDotColor => Status switch
+        {
+            TaskStatus.Success => Color.FromArgb("#4CAF50"),
+            TaskStatus.Failed => Color.FromArgb("#F2B8B5"),
+            TaskStatus.Cancelled => Color.FromArgb("#938F99"),
+            _ => Colors.Transparent
         };
 
         // ── 从持久化恢复 ─────────────────────────────────────────────────────

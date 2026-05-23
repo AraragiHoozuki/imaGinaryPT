@@ -11,7 +11,7 @@ namespace imaGinaryPT.Services
     public class TaskStorageService : ITaskStorageService
     {
         private const string TasksFolder = "tasks";
-        private const int ThumbMaxSize = 200;
+        private const int ThumbMaxSize = 400;
 
         private static readonly JsonSerializerOptions JsonOptions = new()
         {

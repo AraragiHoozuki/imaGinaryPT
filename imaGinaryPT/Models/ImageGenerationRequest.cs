@@ -29,7 +29,7 @@ namespace imaGinaryPT.Models
         /// 图片尺寸，支持 auto / 1024x1024 / 1536x1024 / 1024x1536 / 1536x864 / 3840x2160
         /// </summary>
         [JsonPropertyName("size")]
-        public string Size { get; set; } = ImageSize.Square1024;
+        public string Size { get; set; } = ImageSize.K1_1x1;
 
         /// <summary>
         /// 图片质量：low / medium / high / auto
@@ -85,46 +85,90 @@ namespace imaGinaryPT.Models
     public static class ImageSize
     {
         public const string Auto = "auto";
-        public const string Square1024 = "1024x1024";
-        public const string Landscape1536x1024 = "1536x1024";
-        public const string Portrait1024x1536 = "1024x1536";
-        public const string Square2048 = "2048x2048";
-        public const string Landscape2048x1152 = "2048x1152";
-        public const string UltraHD3840x2160 = "3840x2160";
-        public const string UltraHDPortrait2160x3840 = "2160x3840";
+
+        // 1K
+        public const string K1_1x1 = "1024x1024";
+        public const string K1_3x4 = "768x1024";
+        public const string K1_4x3 = "1024x768";
+        public const string K1_16x9 = "1024x576";
+        public const string K1_9x16 = "576x1024";
+
+        // 2K
+        public const string K2_1x1 = "2048x2048";
+        public const string K2_3x4 = "1536x2048";
+        public const string K2_4x3 = "2048x1536";
+        public const string K2_16x9 = "2048x1152";
+        public const string K2_9x16 = "1152x2048";
+
+        // 4K
+        public const string K4_1x1 = "2880x2880";
+        public const string K4_3x4 = "2160x2880";
+        public const string K4_4x3 = "3840x2880";
+        public const string K4_16x9 = "3840x2160";
+        public const string K4_9x16 = "2160x3840";
+
         public const string Custom = "自定义";
 
-        /// <summary>
-        /// 所有预设尺寸值（用于 API 传参）
-        /// </summary>
         public static readonly string[] AllSizes =
         [
             Auto,
-            Square1024,
-            Landscape1536x1024,
-            Portrait1024x1536,
-            Square2048,
-            Landscape2048x1152,
-            UltraHD3840x2160,
-            UltraHDPortrait2160x3840,
+            K1_1x1, K1_3x4, K1_4x3, K1_16x9, K1_9x16,
+            K2_1x1, K2_3x4, K2_4x3, K2_16x9, K2_9x16,
+            K4_1x1, K4_3x4, K4_4x3, K4_16x9, K4_9x16,
             Custom
         ];
 
-        /// <summary>
-        /// 带说明的显示标签（与 AllSizes 索引一一对应）
-        /// </summary>
         public static readonly string[] DisplayLabels =
         [
             "auto（自动）",
-            "1024×1024（正方形）",
-            "1536×1024（横向）",
-            "1024×1536（纵向）",
-            "2048×2048（2K 正方形）",
-            "2048×1152（2K 横向）",
-            "3840×2160（4K 横向）",
-            "2160×3840（4K 纵向）",
+            "1K 1:1  1024×1024",
+            "1K 3:4  768×1024",
+            "1K 4:3  1024×768",
+            "1K 16:9  1024×576",
+            "1K 9:16  576×1024",
+            "2K 1:1  2048×2048",
+            "2K 3:4  1536×2048",
+            "2K 4:3  2048×1536",
+            "2K 16:9  2048×1152",
+            "2K 9:16  1152×2048",
+            "4K 1:1  2880×2880",
+            "4K 3:4  2160×2880",
+            "4K 4:3  3840×2880",
+            "4K 16:9  3840×2160",
+            "4K 9:16  2160×3840",
             "✏️ 自定义尺寸"
         ];
+
+        public static readonly string[] GroupLabels = ["auto", "1K", "2K", "4K", "自定义"];
+        public static readonly string[] RatioLabels = ["1:1", "3:4", "4:3", "16:9", "9:16"];
+
+        private static readonly string[,] SizeTable =
+        {
+            { K1_1x1, K1_3x4, K1_4x3, K1_16x9, K1_9x16 },
+            { K2_1x1, K2_3x4, K2_4x3, K2_16x9, K2_9x16 },
+            { K4_1x1, K4_3x4, K4_4x3, K4_16x9, K4_9x16 },
+        };
+
+        public static string GetSize(int group, int ratio)
+        {
+            if (group == 0) return Auto;
+            if (group == 4) return Custom;
+            if (group >= 1 && group <= 3 && ratio >= 0 && ratio <= 4)
+                return SizeTable[group - 1, ratio];
+            return Auto;
+        }
+
+        public static bool ParseGroupAndRatio(string size, out int group, out int ratio)
+        {
+            group = 0; ratio = 0;
+            if (string.IsNullOrEmpty(size) || size == Auto) return true;
+            if (size == Custom) { group = 4; return true; }
+            for (int g = 0; g < 3; g++)
+                for (int r = 0; r < 5; r++)
+                    if (SizeTable[g, r] == size)
+                    { group = g + 1; ratio = r; return true; }
+            return false;
+        }
     }
 
     /// <summary>

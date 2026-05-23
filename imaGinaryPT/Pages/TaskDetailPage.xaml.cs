@@ -15,17 +15,28 @@ namespace imaGinaryPT.Pages
             set
             {
                 _task = value;
-                if (_task is not null && !_loaded)
-                {
-                    _loaded = true;
-                    LoadTaskDetails();
-                }
+                TryLoad();
             }
         }
 
         public TaskDetailPage()
         {
             InitializeComponent();
+        }
+
+        public TaskDetailPage(GenerationTask task) : this()
+        {
+            _task = task;
+            TryLoad();
+        }
+
+        private void TryLoad()
+        {
+            if (_task is not null && !_loaded)
+            {
+                _loaded = true;
+                LoadTaskDetails();
+            }
         }
 
         private void LoadTaskDetails()
@@ -54,6 +65,9 @@ namespace imaGinaryPT.Pages
                 {
                     ResultImage.Source = imageSource;
                     ImageFrame.IsVisible = true;
+#if WINDOWS
+                    SetupWindowsContextMenu(ImageFrame, _task.LocalImagePath!);
+#endif
                 }
 
                 ActionButtons.IsVisible = true;
@@ -251,18 +265,31 @@ namespace imaGinaryPT.Pages
             RefImagesSection.IsVisible = true;
             foreach (var file in validPaths)
             {
+                var border = new Border
+                {
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+                    Stroke = Colors.Transparent,
+                    Padding = 0,
+                    WidthRequest = 80,
+                    HeightRequest = 80,
+                    Margin = new Thickness(0, 0, 8, 8)
+                };
                 var img = new Image
                 {
                     Source = ImageSource.FromFile(file),
-                    WidthRequest = 80,
-                    HeightRequest = 80,
-                    Aspect = Aspect.AspectFill,
-                    Margin = new Thickness(0, 0, 8, 8)
+                    Aspect = Aspect.AspectFill
                 };
+                border.Content = img;
+
                 var tap = new TapGestureRecognizer();
                 tap.Tapped += (_, _) => _ = OpenImageViewerAsync(file);
-                img.GestureRecognizers.Add(tap);
-                RefImagesContainer.Children.Add(img);
+                border.GestureRecognizers.Add(tap);
+
+#if WINDOWS
+                SetupWindowsContextMenu(border, file);
+#endif
+
+                RefImagesContainer.Children.Add(border);
             }
         }
 
@@ -363,6 +390,29 @@ namespace imaGinaryPT.Pages
 
         private async Task SaveAsAsync(string sourceFilePath)
         {
+#if WINDOWS
+            var hwnd = ((MauiWinUIWindow)App.Current!.Windows[0].Handler!.PlatformView!).WindowHandle;
+            var picker = new Windows.Storage.Pickers.FileSavePicker();
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+            string ext = Path.GetExtension(sourceFilePath).ToLowerInvariant();
+            picker.SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary;
+            picker.SuggestedFileName = $"imaGinaryPT_{DateTime.Now:yyyyMMdd_HHmmss}";
+
+            if (ext == ".jpg" || ext == ".jpeg")
+                picker.FileTypeChoices.Add("JPEG", new List<string> { ".jpg", ".jpeg" });
+            else if (ext == ".webp")
+                picker.FileTypeChoices.Add("WebP", new List<string> { ".webp" });
+            else
+                picker.FileTypeChoices.Add("PNG", new List<string> { ".png" });
+
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+
+            byte[] data = await File.ReadAllBytesAsync(sourceFilePath);
+            await File.WriteAllBytesAsync(file.Path, data);
+            await DisplayAlert("保存成功", $"图片已保存到:\n{file.Path}", "确定");
+#else
             string ext = Path.GetExtension(sourceFilePath);
             string fileName = $"imaGinaryPT_{DateTime.Now:yyyyMMdd_HHmmss}{ext}";
             string picturesDir = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
@@ -370,9 +420,10 @@ namespace imaGinaryPT.Pages
                 picturesDir = FileSystem.AppDataDirectory;
 
             string destPath = Path.Combine(picturesDir, fileName);
-            byte[] data = await File.ReadAllBytesAsync(sourceFilePath);
-            await File.WriteAllBytesAsync(destPath, data);
+            byte[] fallbackData = await File.ReadAllBytesAsync(sourceFilePath);
+            await File.WriteAllBytesAsync(destPath, fallbackData);
             await DisplayAlert("保存成功", $"图片已保存到:\n{destPath}", "确定");
+#endif
         }
 
         private async void OnCopyUrlClicked(object? sender, EventArgs e)
@@ -382,6 +433,74 @@ namespace imaGinaryPT.Pages
                 await Clipboard.SetTextAsync(_task.ImageUrl);
                 await DisplayAlert("已复制", "图片链接已复制到剪贴板", "确定");
             }
+        }
+
+        private async void OnCopyPromptClicked(object? sender, TappedEventArgs e)
+        {
+            if (!string.IsNullOrEmpty(_task?.Prompt))
+            {
+                await Clipboard.SetTextAsync(_task.Prompt);
+                ShowToast("提示词已复制");
+            }
+        }
+
+        private async void OnErrorLabelTapped(object? sender, TappedEventArgs e)
+        {
+            if (_task is null) return;
+            var content = _task.RawResponse ?? _task.ErrorMessage ?? "无响应内容";
+            await DisplayAlert("完整响应", content, "关闭");
+        }
+
+        private async void ShowToast(string message)
+        {
+            ToastLabel.Text = message;
+            ToastView.IsVisible = true;
+            await ToastView.FadeTo(1, 200);
+            await System.Threading.Tasks.Task.Delay(1500);
+            await ToastView.FadeTo(0, 300);
+            ToastView.IsVisible = false;
+        }
+
+        // ── 图片右键菜单 (Windows only) ──────────────────────────────────────
+
+#if WINDOWS
+        private void SetupWindowsContextMenu(View view, string filePath)
+        {
+            var flyout = new MenuFlyout();
+            flyout.Add(new MenuFlyoutItem { Text = "复制", Command = new Command(() => CopyImageToClipboard(filePath)) });
+            flyout.Add(new MenuFlyoutItem { Text = "保存", Command = new Command(async () => await SaveAsAsync(filePath)) });
+            flyout.Add(new MenuFlyoutItem { Text = "加入参考图", Command = new Command(() => AddToReference(filePath)) });
+            FlyoutBase.SetContextFlyout(view, flyout);
+        }
+#endif
+
+
+        private void CopyImageToClipboard(string filePath)
+        {
+#if WINDOWS
+            try
+            {
+                var dataPackage = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                var storageFile = Windows.Storage.StorageFile.GetFileFromPathAsync(filePath).AsTask().Result;
+                dataPackage.SetStorageItems(new[] { storageFile });
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dataPackage);
+            }
+            catch { }
+#else
+            _ = Clipboard.SetTextAsync(filePath);
+#endif
+        }
+
+        private void AddToReference(string filePath)
+        {
+            if (MainPage.Instance is null) return;
+            MainPage.Instance.ReferenceImages.Add(new Models.ReferenceImageItem
+            {
+                FilePath = filePath,
+                DisplayName = Path.GetFileName(filePath),
+                IsPasted = filePath.Contains(FileSystem.AppDataDirectory)
+            });
+            MainPage.Instance.UpdateReferenceImagesUI_Public();
         }
     }
 }

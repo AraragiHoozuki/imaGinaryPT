@@ -35,7 +35,7 @@ namespace imaGinaryPT.Services
         /// <summary>
         /// 更新 API 配置（Key、Base URL 和超时时间）
         /// </summary>
-        void UpdateConfiguration(string apiKey, string baseUrl, int timeoutSeconds = 600);
+        void UpdateConfiguration(string apiKey, string baseUrl, int timeoutSeconds = 600, string apiFormat = "gpt-image");
     }
 
     /// <summary>
@@ -46,12 +46,13 @@ namespace imaGinaryPT.Services
         public bool IsSuccess { get; private init; }
         public ImageGenerationResponse? Response { get; private init; }
         public string? ErrorMessage { get; private init; }
+        public string? RawResponse { get; private init; }
         public Exception? Exception { get; private init; }
 
         public static ImageGenerationResult Success(ImageGenerationResponse response)
             => new() { IsSuccess = true, Response = response };
 
-        public static ImageGenerationResult Failure(string errorMessage, Exception? ex = null)
-            => new() { IsSuccess = false, ErrorMessage = errorMessage, Exception = ex };
+        public static ImageGenerationResult Failure(string errorMessage, Exception? ex = null, string? rawResponse = null)
+            => new() { IsSuccess = false, ErrorMessage = errorMessage, Exception = ex, RawResponse = rawResponse };
     }
 }

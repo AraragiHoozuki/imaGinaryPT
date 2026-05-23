@@ -70,6 +70,19 @@
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="4">
+                <Label Text="API 格式" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
+                <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
+                        StrokeShape="RoundRectangle 12" Padding="4,0">
+                    <Picker x:Name="ApiFormatPicker"
+                            TextColor="#E6E1E5"
+                            FontSize="15"
+                            Margin="8,0" />
+                </Border>
+                <Label Text="GPT-Image：标准 OpenAI 格式；Grok-Imagine：xAI 格式"
+                       TextColor="#49454F" FontSize="11" Margin="4,0,0,0" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout Spacing="4">
                 <Label Text="响应格式" TextColor="#CAC4D0" FontSize="12" Margin="4,0,0,0" />
                 <Border BackgroundColor="#2C2C2C" Stroke="Transparent"
                         StrokeShape="RoundRectangle 12" Padding="4,0">

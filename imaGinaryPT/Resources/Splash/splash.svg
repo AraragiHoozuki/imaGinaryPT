@@ -1,20 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="456" height="456" viewBox="0 0 456 456" xmlns="http://www.w3.org/2000/svg">
-    <!-- Image frame -->
-    <rect x="78" y="108" width="230" height="230" rx="28" ry="28"
-          fill="none" stroke="#D0BCFF" stroke-width="20" />
-    <!-- Mountain -->
-    <path d="M 100 306 L 168 218 L 213 262 L 272 178 L 288 306 Z"
-          fill="#D0BCFF" opacity="0.7" />
-    <!-- Sun -->
-    <circle cx="262" cy="162" r="24" fill="#D0BCFF" opacity="0.8" />
-    <!-- Sparkle -->
-    <path d="M 348 72 L 362 116 L 406 130 L 362 144 L 348 188 L 334 144 L 290 130 L 334 116 Z"
+    <!-- Stylized "i" body -->
+    <rect x="188" y="195" width="48" height="180" rx="24" ry="24" fill="#D0BCFF" />
+    <!-- Sparkle dot -->
+    <path d="M 212 72 L 224 112 L 264 124 L 224 136 L 212 176 L 200 136 L 160 124 L 200 112 Z"
           fill="#EADDFF" />
     <!-- Small sparkle -->
-    <path d="M 376 210 L 384 234 L 408 242 L 384 250 L 376 274 L 368 250 L 344 242 L 368 234 Z"
-          fill="#D0BCFF" opacity="0.8" />
+    <path d="M 320 90 L 326 108 L 344 114 L 326 120 L 320 138 L 314 120 L 296 114 L 314 108 Z"
+          fill="#D0BCFF" opacity="0.7" />
     <!-- Tiny sparkle -->
-    <path d="M 320 300 L 325 314 L 339 319 L 325 324 L 320 338 L 315 324 L 301 319 L 315 314 Z"
-          fill="#D0BCFF" opacity="0.6" />
+    <path d="M 290 300 L 294 312 L 306 316 L 294 320 L 290 332 L 286 320 L 274 316 L 286 312 Z"
+          fill="#D0BCFF" opacity="0.5" />
+    <!-- Arc -->
+    <path d="M 260 350 A 80 80 0 0 1 310 280"
+          fill="none" stroke="#D0BCFF" stroke-width="6" stroke-linecap="round" opacity="0.4" />
 </svg>

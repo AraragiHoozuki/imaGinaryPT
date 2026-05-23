@@ -111,7 +111,9 @@ namespace imaGinaryPT.Services
                 existing.ApiBaseUrl = profile.ApiBaseUrl;
                 existing.ApiKey = profile.ApiKey;
                 existing.Model = profile.Model;
+                existing.ApiFormat = profile.ApiFormat;
                 existing.ResponseFormat = profile.ResponseFormat;
+                existing.TimeoutSeconds = profile.TimeoutSeconds;
                 existing.Notes = profile.Notes;
                 existing.UpdatedAt = DateTime.Now;
 
@@ -247,7 +249,7 @@ namespace imaGinaryPT.Services
             var active = ActiveProfile;
             if (active is not null)
             {
-                _imageService.UpdateConfiguration(active.ApiKey, active.ApiBaseUrl, active.TimeoutSeconds);
+                _imageService.UpdateConfiguration(active.ApiKey, active.ApiBaseUrl, active.TimeoutSeconds, active.ApiFormat);
             }
             else
             {

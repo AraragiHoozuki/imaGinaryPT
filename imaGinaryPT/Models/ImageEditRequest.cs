@@ -63,7 +63,7 @@ namespace imaGinaryPT.Models
         /// <summary>
         /// 图片尺寸，支持 auto 和符合限制的尺寸
         /// </summary>
-        public string Size { get; set; } = ImageSize.Square1024;
+        public string Size { get; set; } = ImageSize.K1_1x1;
 
         /// <summary>
         /// 图片质量：low / medium / high / auto
